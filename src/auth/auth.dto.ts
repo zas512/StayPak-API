@@ -3,8 +3,8 @@ import {
   IsOptional,
   IsString,
   Matches,
-  MinLength,
-} from 'class-validator';
+  MinLength
+} from "class-validator";
 
 export class RegisterDto {
   @IsEmail()
@@ -13,7 +13,7 @@ export class RegisterDto {
   @IsString()
   @Matches(/^(\+92|0)\d{10}$/, {
     message:
-      'phone must be a valid Pakistani number e.g. 03001234567 or +923001234567',
+      "phone must be a valid Pakistani number e.g. 03001234567 or +923001234567"
   })
   phone!: string;
 

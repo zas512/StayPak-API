@@ -1,19 +1,14 @@
+import { BookingStatus, PaymentGateway } from "@prisma/generated/prisma";
+import { Type } from "class-transformer";
 import {
   IsDateString,
   IsEnum,
   IsInt,
   IsOptional,
   IsString,
-  Min,
   Max,
-  ValidateNested,
-} from 'class-validator';
-import { Type } from 'class-transformer';
-import {
-  BookingStatus,
-  BookingPaymentStatus,
-  PaymentGateway,
-} from '@prisma/generated/prisma';
+  Min
+} from "class-validator";
 
 export class CreateBookingDto {
   @IsString()
@@ -77,8 +72,8 @@ export class PaymentCallbackDto {
   @IsString()
   gatewayRef!: string;
 
-  @IsEnum(['success', 'failed'])
-  status!: 'success' | 'failed';
+  @IsEnum(["success", "failed"])
+  status!: "success" | "failed";
 
   @IsOptional()
   gatewayResponse?: any;

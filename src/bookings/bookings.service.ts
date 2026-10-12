@@ -3,21 +3,17 @@ import {
   ConflictException,
   Injectable,
   Logger,
-  NotFoundException,
-} from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
+  NotFoundException
+} from "@nestjs/common";
+import { Prisma } from "../../prisma/generated/prisma/client";
 import {
-  CreateBookingDto,
-  UpdateBookingDto,
-  BookingQueryDto,
-} from './dto';
-import { Prisma } from '../../prisma/generated/prisma/client';
-import {
-  BookingStatus,
   BookingPaymentStatus,
+  BookingStatus,
   PaymentGateway,
-  PaymentRecordStatus,
-} from '../../prisma/generated/prisma/enums';
+  PaymentRecordStatus
+} from "../../prisma/generated/prisma/enums";
+import { PrismaService } from "../prisma/prisma.service";
+import { BookingQueryDto, CreateBookingDto, UpdateBookingDto } from "./dto";
 
 @Injectable()
 export class BookingsService {
@@ -28,11 +24,15 @@ export class BookingsService {
   private calculatePricing(
     pricePerNight: Prisma.Decimal,
     nights: number,
-    guestsCount: number,
-  ): { baseAmount: Prisma.Decimal; serviceFee: Prisma.Decimal; totalAmount: Prisma.Decimal } {
+    guestsCount: number
+  ): {
+    baseAmount: Prisma.Decimal;
+    serviceFee: Prisma.Decimal;
+    totalAmount: Prisma.Decimal;
+  } {
     const baseAmount = new Prisma.Decimal(pricePerNight).times(nights);
     // Service fee: 10% of base amount, minimum PKR 500, maximum PKR 5000
-    const serviceFeePercent = new Prisma.Decimal(0.10);
+    const serviceFeePercent = new Prisma.Decimal(0.1);
     const minServiceFee = new Prisma.Decimal(500);
     const maxServiceFee = new Prisma.Decimal(5000);
     let serviceFee = baseAmount.times(serviceFeePercent);
@@ -50,66 +50,74 @@ export class BookingsService {
           where: {
             date: {
               gte: new Date(dto.checkIn),
-              lt: new Date(dto.checkOut),
-            },
-          },
-        },
-      },
+              lt: new Date(dto.checkOut)
+            }
+          }
+        }
+      }
     });
 
     if (!listing) {
-      throw new NotFoundException('Listing not found');
+      throw new NotFoundException("Listing not found");
     }
 
-    if (listing.status !== 'active') {
-      throw new BadRequestException('Listing is not available for booking');
+    if (listing.status !== "active") {
+      throw new BadRequestException("Listing is not available for booking");
     }
 
     if (listing.hostId === guestId) {
-      throw new BadRequestException('You cannot book your own listing');
+      throw new BadRequestException("You cannot book your own listing");
     }
 
     if (dto.guestsCount > listing.maxGuests) {
-      throw new BadRequestException(`Maximum ${listing.maxGuests} guests allowed`);
+      throw new BadRequestException(
+        `Maximum ${listing.maxGuests} guests allowed`
+      );
     }
 
     // Check availability
     const checkInDate = new Date(dto.checkIn);
     const checkOutDate = new Date(dto.checkOut);
-    const nights = Math.ceil((checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60 * 24));
+    const nights = Math.ceil(
+      (checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60 * 24)
+    );
 
     if (nights < 1) {
-      throw new BadRequestException('Check-out must be after check-in');
+      throw new BadRequestException("Check-out must be after check-in");
     }
 
     // Check for blocked dates
     const blockedDates = listing.availability.filter(
-      (a) => a.isBlocked && a.date >= checkInDate && a.date < checkOutDate,
+      (a) => a.isBlocked && a.date >= checkInDate && a.date < checkOutDate
     );
 
     if (blockedDates.length > 0) {
-      throw new BadRequestException('Selected dates are not available');
+      throw new BadRequestException("Selected dates are not available");
     }
 
     // Check for existing bookings
     const existingBookings = await this.prisma.booking.findMany({
       where: {
         listingId: dto.listingId,
-        status: { in: ['pending', 'confirmed'] },
+        status: { in: ["pending", "confirmed"] },
         OR: [
           {
             checkIn: { lte: checkOutDate },
-            checkOut: { gte: checkInDate },
-          },
-        ],
-      },
+            checkOut: { gte: checkInDate }
+          }
+        ]
+      }
     });
 
     if (existingBookings.length > 0) {
-      throw new ConflictException('Listing is already booked for these dates');
+      throw new ConflictException("Listing is already booked for these dates");
     }
 
-    const pricing = this.calculatePricing(listing.pricePerNight, nights, dto.guestsCount);
+    const pricing = this.calculatePricing(
+      listing.pricePerNight,
+      nights,
+      dto.guestsCount
+    );
 
     const booking = await this.prisma.booking.create({
       data: {
@@ -122,21 +130,29 @@ export class BookingsService {
         baseAmount: pricing.baseAmount,
         serviceFee: pricing.serviceFee,
         totalAmount: pricing.totalAmount,
-        status: listing.instantBook ? BookingStatus.confirmed : BookingStatus.pending,
-        paymentStatus: BookingPaymentStatus.unpaid,
+        status: listing.instantBook
+          ? BookingStatus.confirmed
+          : BookingStatus.pending,
+        paymentStatus: BookingPaymentStatus.unpaid
       },
       include: {
         listing: {
           include: {
-            host: { select: { id: true, fullName: true, email: true, phone: true } },
-            photos: { where: { isCover: true }, take: 1 },
-          },
+            host: {
+              select: { id: true, fullName: true, email: true, phone: true }
+            },
+            photos: { where: { isCover: true }, take: 1 }
+          }
         },
-        guest: { select: { id: true, fullName: true, email: true, phone: true } },
-      },
+        guest: {
+          select: { id: true, fullName: true, email: true, phone: true }
+        }
+      }
     });
 
-    this.logger.log(`Booking created: ${booking.id} for listing: ${dto.listingId}`);
+    this.logger.log(
+      `Booking created: ${booking.id} for listing: ${dto.listingId}`
+    );
     return booking;
   }
 
@@ -146,9 +162,9 @@ export class BookingsService {
 
     const where: Prisma.BookingWhereInput = {};
 
-    if (userRole === 'guest') {
+    if (userRole === "guest") {
       where.guestId = userId;
-    } else if (userRole === 'host') {
+    } else if (userRole === "host") {
       where.listing = { hostId: userId };
     }
 
@@ -167,24 +183,24 @@ export class BookingsService {
         where,
         skip,
         take: limit,
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: "desc" },
         include: {
           listing: {
             include: {
               photos: { where: { isCover: true }, take: 1 },
-              host: { select: { id: true, fullName: true, avatarUrl: true } },
-            },
+              host: { select: { id: true, fullName: true, avatarUrl: true } }
+            }
           },
           guest: { select: { id: true, fullName: true, avatarUrl: true } },
-          payments: true,
-        },
+          payments: true
+        }
       }),
-      this.prisma.booking.count({ where }),
+      this.prisma.booking.count({ where })
     ]);
 
     return {
       data: bookings,
-      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) }
     };
   }
 
@@ -194,15 +210,31 @@ export class BookingsService {
       include: {
         listing: {
           include: {
-            photos: { orderBy: { sortOrder: 'asc' } },
-            host: { select: { id: true, fullName: true, avatarUrl: true, phone: true, email: true } },
-          },
+            photos: { orderBy: { sortOrder: "asc" } },
+            host: {
+              select: {
+                id: true,
+                fullName: true,
+                avatarUrl: true,
+                phone: true,
+                email: true
+              }
+            }
+          }
         },
-        guest: { select: { id: true, fullName: true, avatarUrl: true, phone: true, email: true } },
-        payments: { orderBy: { createdAt: 'desc' } },
-        messages: { orderBy: { sentAt: 'asc' } },
-        reviews: true,
-      },
+        guest: {
+          select: {
+            id: true,
+            fullName: true,
+            avatarUrl: true,
+            phone: true,
+            email: true
+          }
+        },
+        payments: { orderBy: { createdAt: "desc" } },
+        messages: { orderBy: { sentAt: "asc" } },
+        reviews: true
+      }
     });
 
     if (!booking) {
@@ -210,47 +242,60 @@ export class BookingsService {
     }
 
     // Check authorization
-    if (userRole === 'guest' && booking.guestId !== userId) {
-      throw new BadRequestException('Not authorized to view this booking');
+    if (userRole === "guest" && booking.guestId !== userId) {
+      throw new BadRequestException("Not authorized to view this booking");
     }
-    if (userRole === 'host' && booking.listing.hostId !== userId) {
-      throw new BadRequestException('Not authorized to view this booking');
+    if (userRole === "host" && booking.listing.hostId !== userId) {
+      throw new BadRequestException("Not authorized to view this booking");
     }
 
     return booking;
   }
 
-  async update(userId: string, userRole: string, id: string, dto: UpdateBookingDto) {
+  async update(
+    userId: string,
+    userRole: string,
+    id: string,
+    dto: UpdateBookingDto
+  ) {
     const booking = await this.findById(id, userId, userRole);
 
-    if (userRole === 'guest') {
+    if (userRole === "guest") {
       // Guests can only cancel
       if (dto.status && dto.status !== BookingStatus.cancelled) {
-        throw new BadRequestException('Guests can only cancel bookings');
+        throw new BadRequestException("Guests can only cancel bookings");
       }
       if (dto.status === BookingStatus.cancelled) {
-        const allowedStatuses: BookingStatus[] = [BookingStatus.pending, BookingStatus.confirmed];
+        const allowedStatuses: BookingStatus[] = [
+          BookingStatus.pending,
+          BookingStatus.confirmed
+        ];
         if (!allowedStatuses.includes(booking.status)) {
-          throw new BadRequestException('Cannot cancel this booking');
+          throw new BadRequestException("Cannot cancel this booking");
         }
         if (!dto.cancelReason) {
-          throw new BadRequestException('Cancel reason is required');
+          throw new BadRequestException("Cancel reason is required");
         }
       }
-    } else if (userRole === 'host') {
+    } else if (userRole === "host") {
       // Hosts can confirm or cancel
       if (dto.status === BookingStatus.confirmed) {
         if (booking.status !== BookingStatus.pending) {
-          throw new BadRequestException('Only pending bookings can be confirmed');
+          throw new BadRequestException(
+            "Only pending bookings can be confirmed"
+          );
         }
       }
       if (dto.status === BookingStatus.cancelled) {
-        const allowedStatuses: BookingStatus[] = [BookingStatus.pending, BookingStatus.confirmed];
+        const allowedStatuses: BookingStatus[] = [
+          BookingStatus.pending,
+          BookingStatus.confirmed
+        ];
         if (!allowedStatuses.includes(booking.status)) {
-          throw new BadRequestException('Cannot cancel this booking');
+          throw new BadRequestException("Cannot cancel this booking");
         }
         if (!dto.cancelReason) {
-          throw new BadRequestException('Cancel reason is required');
+          throw new BadRequestException("Cancel reason is required");
         }
       }
     }
@@ -259,38 +304,46 @@ export class BookingsService {
       where: { id },
       data: {
         status: dto.status,
-        cancelReason: dto.cancelReason,
+        cancelReason: dto.cancelReason
       },
       include: {
-        listing: { include: { host: { select: { id: true, fullName: true, email: true } } } },
-        guest: { select: { id: true, fullName: true, email: true } },
-      },
+        listing: {
+          include: {
+            host: { select: { id: true, fullName: true, email: true } }
+          }
+        },
+        guest: { select: { id: true, fullName: true, email: true } }
+      }
     });
 
     this.logger.log(`Booking updated: ${id} to status: ${dto.status}`);
     return updated;
   }
 
-  async initiatePayment(bookingId: string, userId: string, gateway: PaymentGateway) {
+  async initiatePayment(
+    bookingId: string,
+    userId: string,
+    gateway: PaymentGateway
+  ) {
     const booking = await this.prisma.booking.findUnique({
       where: { id: bookingId },
-      include: { listing: true },
+      include: { listing: true }
     });
 
     if (!booking) {
-      throw new NotFoundException('Booking not found');
+      throw new NotFoundException("Booking not found");
     }
 
     if (booking.guestId !== userId) {
-      throw new BadRequestException('Not authorized');
+      throw new BadRequestException("Not authorized");
     }
 
     if (booking.paymentStatus === BookingPaymentStatus.paid) {
-      throw new BadRequestException('Booking already paid');
+      throw new BadRequestException("Booking already paid");
     }
 
     if (booking.status === BookingStatus.cancelled) {
-      throw new BadRequestException('Cannot pay for cancelled booking');
+      throw new BadRequestException("Cannot pay for cancelled booking");
     }
 
     // Create payment record
@@ -299,9 +352,9 @@ export class BookingsService {
         bookingId,
         gateway,
         amount: booking.totalAmount,
-        currency: 'PKR',
-        status: PaymentRecordStatus.initiated,
-      },
+        currency: "PKR",
+        status: PaymentRecordStatus.initiated
+      }
     });
 
     // Generate gateway-specific payment URL
@@ -313,9 +366,10 @@ export class BookingsService {
   private async generatePaymentUrl(
     gateway: PaymentGateway,
     payment: any,
-    booking: any,
+    booking: any
   ): Promise<string> {
-    const baseUrl = process.env.FRONTEND_URL?.split(',')[0] ?? 'http://localhost:4200';
+    const baseUrl =
+      process.env.FRONTEND_URL?.split(",")[0] ?? "http://localhost:4200";
     const callbackUrl = `${baseUrl}/booking/${booking.id}/payment/callback`;
 
     switch (gateway) {
@@ -326,7 +380,7 @@ export class BookingsService {
       case PaymentGateway.safepay:
         return this.generateSafePayUrl(payment, callbackUrl);
       default:
-        throw new BadRequestException('Unsupported payment gateway');
+        throw new BadRequestException("Unsupported payment gateway");
     }
   }
 
@@ -349,49 +403,56 @@ export class BookingsService {
   async handlePaymentCallback(
     gateway: PaymentGateway,
     gatewayRef: string,
-    status: 'success' | 'failed',
-    gatewayResponse: any,
+    status: "success" | "failed",
+    gatewayResponse: any
   ) {
     const payment = await this.prisma.payment.findFirst({
       where: { gatewayRef },
-      include: { booking: true },
+      include: { booking: true }
     });
 
     if (!payment) {
-      throw new NotFoundException('Payment not found');
+      throw new NotFoundException("Payment not found");
     }
 
     if (payment.status === PaymentRecordStatus.success) {
       return payment; // Already processed
     }
 
-    const newStatus = status === 'success' ? PaymentRecordStatus.success : PaymentRecordStatus.failed;
+    const newStatus =
+      status === "success"
+        ? PaymentRecordStatus.success
+        : PaymentRecordStatus.failed;
 
     const updated = await this.prisma.payment.update({
       where: { id: payment.id },
       data: {
         status: newStatus,
-        gatewayResponse,
-      },
+        gatewayResponse
+      }
     });
 
-    if (status === 'success') {
+    if (status === "success") {
       // Update booking payment status
       await this.prisma.booking.update({
         where: { id: payment.bookingId },
-        data: { paymentStatus: BookingPaymentStatus.paid },
+        data: { paymentStatus: BookingPaymentStatus.paid }
       });
 
       // If instant book was false, confirm the booking
       const booking = await this.prisma.booking.findUnique({
         where: { id: payment.bookingId },
-        include: { listing: true },
+        include: { listing: true }
       });
 
-      if (booking && !booking.listing.instantBook && booking.status === BookingStatus.pending) {
+      if (
+        booking &&
+        !booking.listing.instantBook &&
+        booking.status === BookingStatus.pending
+      ) {
         await this.prisma.booking.update({
           where: { id: payment.bookingId },
-          data: { status: BookingStatus.confirmed },
+          data: { status: BookingStatus.confirmed }
         });
       }
     }
