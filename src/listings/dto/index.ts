@@ -12,7 +12,7 @@ import {
   IsLongitude,
   ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { PropertyType, ListingStatus } from '@prisma/generated/prisma';
 
 export class CreateListingDto {
@@ -190,6 +190,7 @@ export class ListingQueryDto {
   @IsOptional()
   checkOut?: string;
 
+  @Transform(({ value }) => typeof value === 'string' ? [value] : value)
   @IsArray()
   @IsString({ each: true })
   @IsOptional()

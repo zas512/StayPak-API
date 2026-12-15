@@ -13,6 +13,7 @@ import {
   UseInterceptors,
   UploadedFile,
 } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { UsersService } from './users.service';
 import { CreateUserDto, UpdateUserDto } from './users.dto';
@@ -27,6 +28,7 @@ import { Multer } from 'multer';
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
+  @SkipThrottle({ auth: true })
   @Get('me')
   async me(@Req() req: Request & { user: { sub: string } }) {
     return this.usersService.findOne(req.user.sub);
@@ -44,7 +46,7 @@ export class UsersController {
         destination: './uploads/avatars',
         filename: (req, file, cb) => {
           const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-          cb(null, `${uniqueSuffix}${extname(file.originalname)}`);
+          cb(null, `${uniqueSuffix}.${file.mimetype.split('/')[1]}`);
         },
       }),
       fileFilter: (req, file, cb) => {

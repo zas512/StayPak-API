@@ -3,6 +3,7 @@ import { NestFactory } from "@nestjs/core";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import helmet from "helmet";
+import { resolve } from "node:path";
 import { AppModule } from "./app.module";
 
 async function bootstrap() {
@@ -13,6 +14,14 @@ async function bootstrap() {
       crossOriginResourcePolicy: { policy: "cross-origin" }
     })
   );
+  app.useStaticAssets(resolve("uploads/avatars"), {
+    prefix: "/uploads/avatars/",
+    index: false,
+    setHeaders: (res) => {
+      res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+    },
+  });
   // CORS
   const allowedOrigins = process.env
     .FRONTEND_URL!.split(",")
