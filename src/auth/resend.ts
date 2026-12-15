@@ -7,7 +7,7 @@ export async function sendEmailCode(email: string, otp: string, type: string) {
     headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
     signal: AbortSignal.timeout(10000),
     body: JSON.stringify({
-      from: process.env.RESEND_FROM || "StayPak <auth@zaincode.com>",
+      from: process.env.RESEND_FROM || "StayPak <info@zaincodes.com>",
       to: [email], subject: "Your StayPak verification code",
       text: "Your code to " + purpose + " is " + otp + ". It expires in 5 minutes. If you did not request it, you can ignore this email.",
     }),
