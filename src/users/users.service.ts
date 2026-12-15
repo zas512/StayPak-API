@@ -53,14 +53,16 @@ export class UsersService {
     return user;
   }
 
+  async publicProfile(id: string) {
+    return this.prisma.user.findUniqueOrThrow({where:{id},select:{id:true,fullName:true,avatarUrl:true,role:true,cnicStatus:true}});
+  }
+
   async findAll(role?: string) {
     const users = await this.prisma.user.findMany({
       where: role ? { role: role as any } : undefined,
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
-        email: true,
-        phone: true,
         fullName: true,
         role: true,
         cnicStatus: true,
@@ -101,7 +103,7 @@ export class UsersService {
     return this.prisma.user.findUnique({ where: { phone } });
   }
 
-  async update(id: string, dto: UpdateUserDto) {
+  async update(id: string, dto: UpdateUserDto & {cnicNumber?:string;cnicDocUrl?:string;cnicStatus?:'pending'}) {
     await this.findOne(id);
     const user = await this.prisma.user.update({
       where: { id },

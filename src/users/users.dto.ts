@@ -44,18 +44,9 @@ export class UpdateUserDto {
   @IsEnum(Role)
   @IsOptional()
   role?: Role;
-  @IsEnum(CnicStatus)
-  @IsOptional()
-  cnicStatus?: CnicStatus;
   @IsString()
   @IsOptional()
   avatarUrl?: string;
-  @IsString()
-  @IsOptional()
-  cnicNumber?: string;
-  @IsString()
-  @IsOptional()
-  cnicDocUrl?: string;
 }
 
 export class CnicUploadDto {

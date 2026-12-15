@@ -12,11 +12,11 @@ import {
 } from '@nestjs/common';
 import { MessagesService } from './messages.service';
 import { CreateMessageDto, MessageQueryDto } from './dto';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { SessionGuard } from '../auth/session.guard';
 import { Request } from 'express';
 
 @Controller('messages')
-@UseGuards(JwtAuthGuard)
+@UseGuards(SessionGuard)
 export class MessagesController {
   constructor(private readonly messagesService: MessagesService) {}
 

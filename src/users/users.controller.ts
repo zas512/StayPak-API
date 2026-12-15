@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   ParseUUIDPipe,
@@ -17,14 +18,14 @@ import { SkipThrottle } from '@nestjs/throttler';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { UsersService } from './users.service';
 import { CreateUserDto, UpdateUserDto } from './users.dto';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { SessionGuard } from '../auth/session.guard';
 import { Request } from 'express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
 import { Multer } from 'multer';
 
 @Controller('users')
-@UseGuards(JwtAuthGuard)
+@UseGuards(SessionGuard)
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
@@ -93,7 +94,7 @@ export class UsersController {
 
   @Get('host/:id')
   async getHostProfile(@Param('id', ParseUUIDPipe) id: string) {
-    return this.usersService.findOne(id);
+    return this.usersService.publicProfile(id);
   }
 
   @Get()
@@ -103,16 +104,18 @@ export class UsersController {
 
   @Get(':id')
   async findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.usersService.findOne(id);
+    return this.usersService.publicProfile(id);
   }
 
   @Patch(':id')
-  async update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateUserDto) {
+  async update(@Req() req: Request & {user:{sub:string}}, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateUserDto) {
+    if (id !== req.user.sub) throw new ForbiddenException();
     return this.usersService.update(id, dto);
   }
 
   @Delete(':id')
-  async remove(@Param('id', ParseUUIDPipe) id: string) {
+  async remove(@Req() req: Request & {user:{sub:string}}, @Param('id', ParseUUIDPipe) id: string) {
+    if (id !== req.user.sub) throw new ForbiddenException();
     return this.usersService.remove(id);
   }
 }

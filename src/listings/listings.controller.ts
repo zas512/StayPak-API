@@ -19,7 +19,7 @@ import {
   AvailabilityDto,
   AddPhotoDto,
 } from './dto';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { SessionGuard } from '../auth/session.guard';
 import { Request } from 'express';
 
 @Controller('listings')
@@ -27,7 +27,7 @@ export class ListingsController {
   constructor(private readonly listingsService: ListingsService) {}
 
   @Post()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SessionGuard)
   async create(@Req() req: Request & { user: { sub: string } }, @Body() dto: CreateListingDto) {
     return this.listingsService.create(req.user.sub, dto);
   }
@@ -53,7 +53,7 @@ export class ListingsController {
   }
 
   @Get('host/mine')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SessionGuard)
   async findByHost(@Req() req: Request & { user: { sub: string } }, @Query() query: ListingQueryDto) {
     return this.listingsService.findByHost(req.user.sub, query);
   }
@@ -64,7 +64,7 @@ export class ListingsController {
   }
 
   @Patch(':id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SessionGuard)
   async update(
     @Req() req: Request & { user: { sub: string } },
     @Param('id', ParseUUIDPipe) id: string,
@@ -74,13 +74,13 @@ export class ListingsController {
   }
 
   @Delete(':id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SessionGuard)
   async delete(@Req() req: Request & { user: { sub: string } }, @Param('id', ParseUUIDPipe) id: string) {
     return this.listingsService.delete(req.user.sub, id);
   }
 
   @Post(':id/photos')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SessionGuard)
   async addPhoto(
     @Req() req: Request & { user: { sub: string } },
     @Param('id', ParseUUIDPipe) id: string,
@@ -90,7 +90,7 @@ export class ListingsController {
   }
 
   @Delete(':id/photos/:photoId')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SessionGuard)
   async removePhoto(
     @Req() req: Request & { user: { sub: string } },
     @Param('id', ParseUUIDPipe) id: string,
@@ -100,7 +100,7 @@ export class ListingsController {
   }
 
   @Patch(':id/availability')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SessionGuard)
   async updateAvailability(
     @Req() req: Request & { user: { sub: string } },
     @Param('id', ParseUUIDPipe) id: string,

@@ -1,5 +1,6 @@
 generator client {
   provider = "prisma-client"
+  moduleFormat = "cjs"
   output   = "./generated/prisma"
 }
 
@@ -66,18 +67,24 @@ enum ReviewTarget {
 }
 
 model User {
-  id           String      @id @default(uuid()) @db.Uuid
-  email        String      @unique @db.VarChar(255)
-  phone        String      @unique @db.VarChar(20)
-  passwordHash String      @map("password_hash") @db.VarChar(255)
-  role         Role        @default(guest)
-  fullName     String      @map("full_name") @db.VarChar(255)
-  cnicNumber   String?     @map("cnic_number") @db.VarChar(15)
-  cnicStatus   CnicStatus  @default(pending) @map("cnic_status")
-  cnicDocUrl   String?     @map("cnic_doc_url") @db.VarChar(500)
-  avatarUrl    String?     @map("avatar_url") @db.VarChar(500)
-  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String     @unique @db.VarChar(255)
+  phone        String?    @unique @db.VarChar(20)
+  passwordHash String?    @map("password_hash") @db.VarChar(255)
+  role         Role       @default(guest)
+  fullName     String     @map("full_name") @db.VarChar(255)
+  cnicNumber   String?    @map("cnic_number") @db.VarChar(15)
+  cnicStatus   CnicStatus @default(pending) @map("cnic_status")
+  cnicDocUrl   String?    @map("cnic_doc_url") @db.VarChar(500)
+  avatarUrl    String?    @map("avatar_url") @db.VarChar(500)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  emailVerified    Boolean     @default(false)
+  twoFactorEnabled Boolean     @default(false)
+  sessions         Session[]
+  accounts         Account[]
+  factors          TwoFactor[]
 
   listings        Listing[]
   guestBookings   Booking[] @relation("GuestBookings")
@@ -109,10 +116,10 @@ model Listing {
   createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  host         User             @relation(fields: [hostId], references: [id])
+  host         User           @relation(fields: [hostId], references: [id])
   photos       ListingPhoto[]
-  availability  Availability[]
-  bookings      Booking[]
+  availability Availability[]
+  bookings     Booking[]
 
   @@index([city], map: "idx_listings_city")
   @@index([status], map: "idx_listings_status")
@@ -121,13 +128,13 @@ model Listing {
 }
 
 model ListingPhoto {
-  id         String   @id @default(uuid()) @db.Uuid
-  listingId  String   @map("listing_id") @db.Uuid
-  s3Key      String   @map("s3_key") @db.VarChar(500)
-  cdnUrl     String   @map("cdn_url") @db.VarChar(500)
-  sortOrder  Int      @default(0) @map("sort_order")
-  isCover    Boolean  @default(false) @map("is_cover")
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id        String   @id @default(uuid()) @db.Uuid
+  listingId String   @map("listing_id") @db.Uuid
+  s3Key     String   @map("s3_key") @db.VarChar(500)
+  cdnUrl    String   @map("cdn_url") @db.VarChar(500)
+  sortOrder Int      @default(0) @map("sort_order")
+  isCover   Boolean  @default(false) @map("is_cover")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
 
@@ -149,21 +156,21 @@ model Availability {
 }
 
 model Booking {
-  id             String               @id @default(uuid()) @db.Uuid
-  listingId      String               @map("listing_id") @db.Uuid
-  guestId        String               @map("guest_id") @db.Uuid
-  checkIn        DateTime             @map("check_in") @db.Date
-  checkOut       DateTime             @map("check_out") @db.Date
-  guestsCount    Int                  @map("guests_count")
-  nights         Int
-  baseAmount     Decimal              @map("base_amount") @db.Decimal(10, 2)
-  serviceFee     Decimal              @map("service_fee") @db.Decimal(10, 2)
-  totalAmount    Decimal              @map("total_amount") @db.Decimal(10, 2)
-  status         BookingStatus        @default(pending)
-  paymentStatus  BookingPaymentStatus @default(unpaid) @map("payment_status")
-  cancelReason   String?              @map("cancel_reason") @db.Text
-  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id            String               @id @default(uuid()) @db.Uuid
+  listingId     String               @map("listing_id") @db.Uuid
+  guestId       String               @map("guest_id") @db.Uuid
+  checkIn       DateTime             @map("check_in") @db.Date
+  checkOut      DateTime             @map("check_out") @db.Date
+  guestsCount   Int                  @map("guests_count")
+  nights        Int
+  baseAmount    Decimal              @map("base_amount") @db.Decimal(10, 2)
+  serviceFee    Decimal              @map("service_fee") @db.Decimal(10, 2)
+  totalAmount   Decimal              @map("total_amount") @db.Decimal(10, 2)
+  status        BookingStatus        @default(pending)
+  paymentStatus BookingPaymentStatus @default(unpaid) @map("payment_status")
+  cancelReason  String?              @map("cancel_reason") @db.Text
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   listing  Listing   @relation(fields: [listingId], references: [id])
   guest    User      @relation("GuestBookings", fields: [guestId], references: [id])
@@ -210,14 +217,14 @@ model Message {
 }
 
 model Review {
-  id         String      @id @default(uuid()) @db.Uuid
-  bookingId  String      @map("booking_id") @db.Uuid
-  reviewerId String      @map("reviewer_id") @db.Uuid
-  revieweeId String      @map("reviewee_id") @db.Uuid
+  id         String       @id @default(uuid()) @db.Uuid
+  bookingId  String       @map("booking_id") @db.Uuid
+  reviewerId String       @map("reviewer_id") @db.Uuid
+  revieweeId String       @map("reviewee_id") @db.Uuid
   target     ReviewTarget
   rating     Int
-  comment    String?     @db.Text
-  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  comment    String?      @db.Text
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
 
   booking  Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   reviewer User    @relation("ReviewsWritten", fields: [reviewerId], references: [id])
@@ -226,3 +233,76 @@ model Review {
   @@unique([bookingId, reviewerId, target], map: "reviews_booking_id_reviewer_id_target_key")
   @@map("reviews")
 }
+
+model Session {
+  id        String   @id @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  expiresAt DateTime @db.Timestamptz(6)
+  createdAt DateTime @db.Timestamptz(6)
+  updatedAt DateTime @db.Timestamptz(6)
+  ipAddress String?
+  userAgent String?
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @db.Uuid
+  userId                String    @db.Uuid
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId             String
+  providerId            String
+  password              String?
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime? @db.Timestamptz(6)
+  refreshTokenExpiresAt DateTime? @db.Timestamptz(6)
+  scope                 String?
+  createdAt             DateTime  @db.Timestamptz(6)
+  updatedAt             DateTime  @db.Timestamptz(6)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id @db.Uuid
+  identifier String
+  value      String
+  expiresAt  DateTime @db.Timestamptz(6)
+  createdAt  DateTime @db.Timestamptz(6)
+  updatedAt  DateTime @db.Timestamptz(6)
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model TwoFactor {
+  id                      String    @id @db.Uuid
+  userId                  String    @db.Uuid
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  secret                  String
+  backupCodes             String
+  verified                Boolean?  @default(true)
+  failedVerificationCount Int?      @default(0)
+  lockedUntil             DateTime? @db.Timestamptz(6)
+
+  @@index([userId])
+  @@index([secret])
+  @@map("twoFactor")
+}
+
+model RateLimit {
+  id          String @id @db.Uuid
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("rateLimit")
+}
+

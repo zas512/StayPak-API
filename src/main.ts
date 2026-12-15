@@ -6,6 +6,9 @@ import helmet from "helmet";
 import { resolve } from "node:path";
 import { AppModule } from "./app.module";
 
+import { toNodeHandler } from "better-auth/node";
+import { auth } from "./auth/session";
+
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   // Security
@@ -30,8 +33,9 @@ async function bootstrap() {
     origin: allowedOrigins,
     credentials: true,
     methods: ["GET", "QUERY", "POST", "PATCH", "DELETE", "OPTIONS", "PUT"],
-    allowedHeaders: ["Content-Type", "Authorization", "Accept"]
+    allowedHeaders: ["Content-Type", "Accept", "x-staypak-client", "expo-origin"]
   });
+  app.getHttpAdapter().getInstance().all("/api/auth/*path", toNodeHandler(auth));
   // Global prefix
   app.setGlobalPrefix("api");
   // Validation pipe
@@ -58,7 +62,7 @@ async function bootstrap() {
     .addTag("bookings", "Booking management")
     .addTag("reviews", "Reviews and ratings")
     .addTag("messages", "Messaging between users")
-    .addBearerAuth()
+    .addCookieAuth()
     .addOAuth2()
     .build();
   const documentFactory = () => SwaggerModule.createDocument(app, config);

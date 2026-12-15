@@ -11,7 +11,7 @@ import {
   UseGuards
 } from "@nestjs/common";
 import { Request } from "express";
-import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
+import { SessionGuard } from "../auth/session.guard";
 import { BookingsService } from "./bookings.service";
 import {
   BookingQueryDto,
@@ -22,7 +22,7 @@ import {
 } from "./dto";
 
 @Controller("bookings")
-@UseGuards(JwtAuthGuard)
+@UseGuards(SessionGuard)
 export class BookingsController {
   constructor(private readonly bookingsService: BookingsService) {}
 
